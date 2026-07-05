@@ -1,0 +1,80 @@
+plugins {
+    id 'java'
+}
+
+group = 'udp'
+version = '1.0'
+
+repositories {
+    mavenCentral()
+}
+
+def resultDir = layout.projectDirectory.dir('result')
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+tasks.named('jar') {
+    enabled = false
+}
+
+tasks.register('serverJar', Jar) {
+    dependsOn tasks.named('classes')
+    archiveFileName = 'server.jar'
+    destinationDirectory = layout.buildDirectory.dir('libs/server')
+    from sourceSets.main.output
+    manifest {
+        attributes 'Main-Class': 'server'
+    }
+}
+
+tasks.register('clientJar', Jar) {
+    dependsOn tasks.named('classes')
+    archiveFileName = 'client.jar'
+    destinationDirectory = layout.buildDirectory.dir('libs/client')
+    from sourceSets.main.output
+    manifest {
+        attributes 'Main-Class': 'client'
+    }
+}
+
+tasks.register('packageServer', Sync) {
+    dependsOn tasks.named('serverJar')
+    into resultDir.dir('server')
+    from(tasks.named('serverJar')) {
+        rename { 'app.jar' }
+    }
+    doLast {
+        def runFile = resultDir.file('server/run.sh').asFile
+        runFile.text = '#!/usr/bin/env sh\njava -jar app.jar\n'
+        runFile.setExecutable(true)
+    }
+}
+
+tasks.register('packageClient', Sync) {
+    dependsOn tasks.named('clientJar')
+    into resultDir.dir('client')
+    from(tasks.named('clientJar')) {
+        rename { 'app.jar' }
+    }
+    doLast {
+        def runFile = resultDir.file('client/run.sh').asFile
+        runFile.text = '#!/usr/bin/env sh\njava -jar app.jar\n'
+        runFile.setExecutable(true)
+    }
+}
+
+tasks.register('packageApps') {
+    dependsOn tasks.named('packageServer'), tasks.named('packageClient')
+}
+
+tasks.named('build') {
+    dependsOn tasks.named('packageApps')
+}
+
+tasks.named('clean') {
+    doLast {
+        delete resultDir
+    }
+}
